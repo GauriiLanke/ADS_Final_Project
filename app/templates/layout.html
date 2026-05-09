@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flight Delay Analytics</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: { 50: '#eef2ff', 100: '#e0e7ff', 400: '#818cf8', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' },
+                        darkbase: '#0f172a',
+                        panel: '#ffffff',
+                        panelDark: '#1e293b'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        body { 
+            background-color: #f8fafc; 
+            color: #334155; 
+            transition: background-color 0.3s, color 0.3s; 
+        }
+        .glass-panel { 
+            background-color: theme('colors.panel'); 
+            border: 1px solid #e2e8f0; 
+            border-radius: 1rem; 
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03); 
+        }
+        .nav-item { transition: all 0.2s ease; }
+        .nav-item:hover { background-color: #f1f5f9; transform: translateX(3px); }
+        .nav-active { 
+            border-left: 4px solid theme('colors.brand.600'); 
+            background-color: theme('colors.brand.50'); 
+            color: theme('colors.brand.700'); 
+        }
+
+        /* DARK THEME OVERRIDES */
+        body.dark-theme { background-color: theme('colors.darkbase'); color: #f8fafc; }
+        .dark-theme .glass-panel { 
+            background-color: theme('colors.panelDark'); 
+            border-color: #334155; 
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3); 
+        }
+        .dark-theme .text-slate-600, .dark-theme .text-slate-700, .dark-theme .text-slate-800 { color: #cbd5e1; }
+        .dark-theme .text-slate-900 { color: #f8fafc; }
+        .dark-theme .bg-white { background-color: theme('colors.panelDark'); }
+        .dark-theme .nav-item:hover { background-color: #334155; }
+        .dark-theme .nav-active { 
+            background-color: rgba(99, 102, 241, 0.1); 
+            color: theme('colors.brand.400'); 
+        }
+        .dark-theme .border-e2e8f0 { border-color: #334155; }
+        .dark-theme input, .dark-theme select { background-color: #0f172a; color: #f8fafc; border-color: #475569; }
+    </style>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+</head>
+<body class="flex h-screen overflow-hidden font-sans light-theme">
+    
+    <aside class="w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 h-full flex flex-col shadow-sm relative z-10 transition-colors">
+        <div class="p-6 border-b border-slate-100 dark:border-slate-800">
+            <div class="flex items-center gap-3 cursor-pointer" onclick="showWelcomeMessage()">
+                <div class="flex items-center justify-center w-10 h-10 rounded-xl bg-brand-600 text-white shadow-md">
+                    <i class="fas fa-plane-departure text-xl"></i>
+                </div>
+                <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">AeroAnalytics</h1>
+            </div>
+            <div class="mt-6 flex items-center justify-between">
+                
+                <!-- Theme Dropdown -->
+                <div class="relative group z-50">
+                    <button class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-1.5 rounded-md text-xs text-slate-600 dark:text-slate-300 font-medium hover:text-slate-900 dark:hover:text-white transition-colors flex items-center gap-2">
+                        <span><i class="fas fa-moon"></i> Theme</span> 
+                        <i class="fas fa-chevron-down text-[10px]"></i>
+                    </button>
+                    <!-- Dropdown Menu -->
+                    <div class="absolute hidden group-hover:flex flex-col top-full mt-1 left-0 w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md shadow-lg overflow-hidden z-50">
+                        <button onclick="setTheme('light')" class="w-full text-left px-3 py-2 text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">Light</button>
+                        <button onclick="setTheme('dark')" class="w-full text-left px-3 py-2 text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">Dark</button>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    <span class="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold">Live</span>
+                </div>
+            </div>
+        </div>
+        
+        <nav class="flex-1 overflow-y-auto py-6 px-4 space-y-2">
+            <a href="{{ url_for('home') }}" class="nav-item rounded-lg flex items-center gap-3 px-4 py-2.5 text-slate-600 dark:text-slate-400 font-medium text-sm {% if request.endpoint == 'home' %}nav-active{% endif %}">
+                <i class="fas fa-home w-5 text-center text-lg opacity-75"></i>
+                <span>Overview</span>
+            </a>
+            <a href="{{ url_for('predict') }}" class="nav-item rounded-lg flex items-center gap-3 px-4 py-2.5 text-slate-600 dark:text-slate-400 font-medium text-sm {% if request.endpoint == 'predict' %}nav-active{% endif %}">
+                <i class="fas fa-plane-slash w-5 text-center text-lg opacity-75"></i>
+                <span>Predict Flight</span>
+            </a>
+            <a href="{{ url_for('dashboard') }}" class="nav-item rounded-lg flex items-center gap-3 px-4 py-2.5 text-slate-600 dark:text-slate-400 font-medium text-sm {% if request.endpoint == 'dashboard' %}nav-active{% endif %}">
+                <i class="fas fa-chart-pie w-5 text-center text-lg opacity-75"></i>
+                <span>Analytics</span>
+            </a>
+        </nav>
+
+        <div class="p-6 border-t border-slate-100 dark:border-slate-800">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-sm">
+                    OP
+                </div>
+                <div>
+                    <p class="text-sm font-semibold text-slate-900 dark:text-slate-100">Operator</p>
+                    <p class="text-xs text-slate-500">Admin Access</p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <main class="flex-1 w-full p-8 overflow-y-auto bg-slate-50 dark:bg-slate-900 transition-colors relative" id="main-content">
+        {% block content %}{% endblock %}
+    </main>
+
+    <script>
+        function showWelcomeMessage() {
+            Swal.fire({
+                title: 'AeroAnalytics System',
+                text: 'System is online and connected to the flight database.',
+                icon: 'success',
+                confirmButtonColor: '#4f46e5',
+                customClass: { popup: 'rounded-2xl shadow-xl border border-slate-200' }
+            });
+        }
+
+        function setTheme(themeMode) {
+            const body = document.body;
+            const html = document.documentElement;
+            if (themeMode === 'dark') {
+                body.classList.add('dark-theme');
+                body.classList.remove('light-theme');
+                html.classList.add('dark');
+                localStorage.setItem('aero-theme', 'dark');
+            } else {
+                body.classList.remove('dark-theme');
+                body.classList.add('light-theme');
+                html.classList.remove('dark');
+                localStorage.setItem('aero-theme', 'light');
+            }
+            window.dispatchEvent(new CustomEvent('themeChanged', { detail: themeMode }));
+        }
+
+        // Check local storage on load
+        if (localStorage.getItem('aero-theme') === 'dark') {
+            setTheme('dark');
+        } else {
+            setTheme('light');
+        }
+    </script>
+</body>
+</html>

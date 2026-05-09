@@ -1,0 +1,108 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="mb-10">
+    <h1 class="text-3xl font-bold text-slate-900 dark:text-white tracking-tight">Flight Analytics Overview</h1>
+    <p class="text-slate-500 dark:text-slate-400 font-medium mt-1">Real-time insights and predictive modeling metrics.</p>
+</div>
+
+<!-- Primary KPIs -->
+<div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-12">
+    
+    <div class="glass-panel p-6 flex flex-col justify-between border-l-4 border-l-brand-500 transform transition-transform duration-300 hover:-translate-y-1">
+        <div class="flex items-center gap-3 mb-4">
+            <div class="w-8 h-8 rounded-lg bg-brand-50 dark:bg-brand-500/10 text-brand-600 flex items-center justify-center">
+                <i class="fas fa-server"></i>
+            </div>
+            <h3 class="text-slate-500 dark:text-slate-400 text-sm font-semibold">Prediction Engine</h3>
+        </div>
+        <div class="text-3xl font-bold text-slate-900 dark:text-white">{{ kpis.status }}</div>
+        <p class="text-xs text-brand-600 dark:text-brand-400 mt-2 font-medium">Models: XGBoost & LightGBM</p>
+    </div>
+
+    <div class="glass-panel p-6 flex flex-col justify-between border-l-4 border-l-emerald-500 transform transition-transform duration-300 hover:-translate-y-1">
+        <div class="flex items-center gap-3 mb-4">
+            <div class="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+                <i class="fas fa-check-circle"></i>
+            </div>
+            <h3 class="text-slate-500 dark:text-slate-400 text-sm font-semibold">Global On-Time Rate</h3>
+        </div>
+        <div class="text-3xl font-bold text-slate-900 dark:text-white">{{ kpis.ontime }}%</div>
+        <p class="text-xs text-slate-500 mt-2">Based on historical data</p>
+    </div>
+
+    <div class="glass-panel p-6 flex flex-col justify-between border-l-4 border-l-amber-500 transform transition-transform duration-300 hover:-translate-y-1">
+        <div class="flex items-center gap-3 mb-4">
+            <div class="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-600 flex items-center justify-center">
+                <i class="fas fa-clock"></i>
+            </div>
+            <h3 class="text-slate-500 dark:text-slate-400 text-sm font-semibold">Average Delay</h3>
+        </div>
+        <div class="text-3xl font-bold text-slate-900 dark:text-white">{{ kpis.avg_delay }} <span class="text-lg text-slate-500 font-medium">mins</span></div>
+        <p class="text-xs text-slate-500 mt-2">When a delay occurs</p>
+    </div>
+    
+    <div class="glass-panel p-6 flex flex-col justify-between border-l-4 border-l-rose-500 transform transition-transform duration-300 hover:-translate-y-1">
+        <div class="flex items-center gap-3 mb-4">
+            <div class="w-8 h-8 rounded-lg bg-rose-50 dark:bg-rose-500/10 text-rose-600 flex items-center justify-center">
+                <i class="fas fa-exclamation-circle"></i>
+            </div>
+            <h3 class="text-slate-500 dark:text-slate-400 text-sm font-semibold">High-Risk Flights</h3>
+        </div>
+        <div class="text-3xl font-bold text-slate-900 dark:text-white">{{ kpis.high_risk }}%</div>
+        <p class="text-xs text-slate-500 mt-2">Flights exceeding risk threshold</p>
+    </div>
+
+</div>
+
+<!-- Operational Insights Text Block -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+    <div class="lg:col-span-2 glass-panel p-8">
+        <h2 class="text-lg font-bold mb-6 text-slate-900 dark:text-white">Recommended Actions & Insights</h2>
+        <ul class="space-y-6">
+            <li class="flex items-start">
+                <div class="bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 p-2 rounded-lg mt-0.5 mr-4">
+                    <i class="fas fa-calendar-alt w-4 text-center"></i>
+                </div>
+                <div>
+                    <strong class="text-slate-800 dark:text-slate-200 block mb-1">Schedule Optimization</strong>
+                    <p class="text-slate-600 dark:text-slate-400 text-sm">Consider pushing frequent evening departures to earlier slots to avoid cumulative congestion delays at major hubs.</p>
+                </div>
+            </li>
+            <li class="flex items-start">
+                <div class="bg-amber-50 dark:bg-amber-500/10 text-amber-600 p-2 rounded-lg mt-0.5 mr-4">
+                    <i class="fas fa-cloud-showers-heavy w-4 text-center"></i>
+                </div>
+                <div>
+                    <strong class="text-slate-800 dark:text-slate-200 block mb-1">Weather Susceptibility</strong>
+                    <p class="text-slate-600 dark:text-slate-400 text-sm">Our predictive model indicates high sensitivity during winter months. Consider initiating pre-emptive delay notices 12 hours prior.</p>
+                </div>
+            </li>
+            <li class="flex items-start">
+                <div class="bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 p-2 rounded-lg mt-0.5 mr-4">
+                    <i class="fas fa-map-marked-alt w-4 text-center"></i>
+                </div>
+                <div>
+                    <strong class="text-slate-800 dark:text-slate-200 block mb-1">Route Adjustments</strong>
+                    <p class="text-slate-600 dark:text-slate-400 text-sm">Check the Analytics dashboard to view historical airport performance and adjust layovers accordingly.</p>
+                </div>
+            </li>
+        </ul>
+        <a href="{{ url_for('dashboard') }}" class="inline-flex items-center mt-8 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors">
+            View Analytics Dashboard <i class="fas fa-arrow-right ml-2 text-xs"></i>
+        </a>
+    </div>
+
+    <!-- Quick Tool Info -->
+    <div class="glass-panel p-8 flex flex-col justify-center text-center bg-gradient-to-b from-brand-50 to-white dark:from-slate-800 dark:to-slate-900">
+        <div class="w-16 h-16 bg-brand-100 dark:bg-brand-900/30 text-brand-600 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-sm">
+            <i class="fas fa-search-location text-2xl"></i>
+        </div>
+        <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-3">Predict a Flight</h3>
+        <p class="text-slate-600 dark:text-slate-400 text-sm mb-8">Enter flight details into our AI engine to get an instant probability of delay and estimated duration.</p>
+        <a href="{{ url_for('predict') }}" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-medium py-3 rounded-lg shadow-sm transition-colors text-sm">
+            Start Prediction
+        </a>
+    </div>
+</div>
+{% endblock %}

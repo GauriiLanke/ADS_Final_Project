@@ -1,0 +1,260 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+<div class="mb-8 flex flex-col md:flex-row md:justify-between md:items-end gap-4">
+    <div>
+        <h1 class="text-3xl font-bold text-slate-900 dark:text-white tracking-tight">Predict Flight Delay</h1>
+        <p class="text-slate-500 dark:text-slate-400 font-medium mt-1">Enter flight details to estimate the probability of a delay.</p>
+    </div>
+    
+    <div class="flex gap-3">
+        <select onchange="if(this.value==='ontime') fillDemoOnTime(); else if(this.value==='delayed') fillDemoDelayed(); this.value='';" class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 px-4 py-2 rounded-lg transition-colors text-sm font-medium shadow-sm focus:outline-none cursor-pointer">
+            <option value="" disabled selected>✨ Load Example...</option>
+            <option value="ontime">🟢 Example: Likely On-Time</option>
+            <option value="delayed">🔴 Example: Likely Delayed</option>
+        </select>
+        {% if result %}
+        <button onclick="generatePDF()" class="bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-lg transition-colors text-sm font-medium shadow-sm flex items-center gap-2">
+            <i class="fas fa-download"></i> Save Report
+        </button>
+        {% endif %}
+    </div>
+</div>
+
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-8">
+    
+    <!-- LEFT PANEL: FORM -->
+    <div class="glass-panel p-6 xl:col-span-1 h-fit" id="input-panel">
+        <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-6 border-b border-slate-100 dark:border-slate-800 pb-4">
+            Flight Details
+        </h3>
+        
+        {% if error %}
+            <div class="bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-400 px-4 py-3 rounded-lg mb-6 text-sm font-medium flex items-start gap-3">
+                <i class="fas fa-exclamation-circle mt-0.5"></i>
+                <span>{{ error }}</span>
+            </div>
+        {% endif %}
+
+        <form method="POST" action="/predict" class="space-y-5">
+            <div>
+                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Airline Carrier Code</label>
+                <div class="relative">
+                    <input type="text" id="carrier" name="carrier" class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2.5 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/50 focus:border-brand-500" placeholder="e.g. 6E or AA" required value="{{ request_data.op_unique_carrier if request_data else '' }}">
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Origin Airport</label>
+                    <input type="text" id="origin" name="origin" class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2.5 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/50 focus:border-brand-500" placeholder="e.g. DEL" required value="{{ request_data.origin if request_data else '' }}">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Destination</label>
+                    <input type="text" id="dest" name="dest" class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2.5 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/50 focus:border-brand-500" placeholder="e.g. BOM" required value="{{ request_data.dest if request_data else '' }}">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Distance (Miles)</label>
+                <input type="number" id="distance" name="distance" class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2.5 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/50 focus:border-brand-500" placeholder="e.g. 700" required value="{{ request_data.distance if request_data else '' }}">
+            </div>
+            
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Hour (0-23)</label>
+                    <input type="number" id="dep_hour" name="dep_hour" class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2.5 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/50 focus:border-brand-500" min="0" max="23" required value="{{ request_data.dep_hour if request_data else '' }}">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Day of Week</label>
+                    <select id="day_of_week" name="day_of_week" class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2.5 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/50 focus:border-brand-500" required>
+                        <option value="1" {% if request_data and request_data.day_of_week == 1 %}selected{% endif %}>Monday (1)</option>
+                        <option value="2" {% if request_data and request_data.day_of_week == 2 %}selected{% endif %}>Tuesday (2)</option>
+                        <option value="3" {% if request_data and request_data.day_of_week == 3 %}selected{% endif %}>Wednesday (3)</option>
+                        <option value="4" {% if request_data and request_data.day_of_week == 4 %}selected{% endif %}>Thursday (4)</option>
+                        <option value="5" {% if request_data and request_data.day_of_week == 5 %}selected{% endif %}>Friday (5)</option>
+                        <option value="6" {% if request_data and request_data.day_of_week == 6 %}selected{% endif %}>Saturday (6)</option>
+                        <option value="7" {% if request_data and request_data.day_of_week == 7 %}selected{% endif %}>Sunday (7)</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div>
+                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Month</label>
+                <select id="month" name="month" class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2.5 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/50 focus:border-brand-500" required>
+                    {% for m in range(1, 13) %}
+                        <option value="{{ m }}" {% if request_data and request_data.month == m %}selected{% endif %}>Month {{ m }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <button type="submit" class="w-full mt-2 bg-brand-600 hover:bg-brand-700 text-white font-medium py-3 rounded-lg shadow-sm transition-colors text-sm flex justify-center items-center gap-2">
+                Predict Delay
+            </button>
+        </form>
+    </div>
+
+    <!-- RIGHT PANEL: RESULTS -->
+    <div class="xl:col-span-2 flex flex-col gap-6" id="report-container">
+        
+        {% if result %}
+
+        <!-- ROW 1: PREDICTION OVERVIEW -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            
+            <!-- Core Output Box -->
+            <div class="md:col-span-2 glass-panel p-8 border-t-4 {% if 'DELAY' in result %}border-t-rose-500{% else %}border-t-emerald-500{% endif %}">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-sm font-semibold text-slate-500 dark:text-slate-400">Prediction Results</h2>
+                </div>
+
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
+                    <div>
+                        <p class="text-3xl lg:text-4xl font-bold {% if 'DELAY' in result %}text-rose-600 dark:text-rose-500{% else %}text-emerald-600 dark:text-emerald-500{% endif %} tracking-tight mb-2">
+                            {% if 'DELAY' in result %}
+                                High Chance of Delay
+                            {% else %}
+                                Likely On-Time
+                            {% endif %}
+                        </p>
+                        <div class="inline-flex items-center gap-2 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 rounded-lg">
+                            <span class="text-slate-500 dark:text-slate-400 text-sm font-medium">Estimated Extra Time:</span>
+                            <span class="text-lg font-bold text-slate-900 dark:text-white">{{ est_mins }} <span class="text-sm font-normal text-slate-500">mins</span></span>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-slate-50 dark:bg-slate-800/50 p-5 rounded-xl border border-slate-100 dark:border-slate-700/50 text-center min-w-[120px]">
+                        <p class="text-xs text-slate-500 dark:text-slate-400 font-medium mb-1 uppercase tracking-wider">Probability</p>
+                        <div class="text-3xl font-bold text-slate-900 dark:text-white">{{ risk }}<span class="text-xl text-slate-400">%</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- LIVE WEATHER CARD -->
+            <div class="glass-panel p-6 flex flex-col justify-center relative overflow-hidden group">
+                <h3 class="text-sm font-semibold text-slate-500 dark:text-slate-400 mb-4 z-10 relative">Live Origin Weather</h3>
+                <div class="relative z-10">
+                    <div class="flex items-end gap-1 mb-1">
+                        <span class="text-4xl font-bold text-slate-900 dark:text-white">{{ live_weather.temp }}</span>
+                        <span class="text-xl text-slate-500 pb-1">°C</span>
+                    </div>
+                    <p class="text-sm text-slate-600 dark:text-slate-300 font-medium">{{ live_weather.desc }}</p>
+                    <div class="mt-4 inline-flex items-center gap-2 text-xs font-medium text-slate-500 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-md">
+                        <i class="fas fa-wind"></i> {{ live_weather.wind }} km/h Wind
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- ROW 2: MAP -->
+        <div class="glass-panel p-4">
+            <div class="flex justify-between items-center mb-2 px-4 py-2 border-b border-slate-100 dark:border-slate-800">
+                <h3 class="text-sm font-semibold text-slate-700 dark:text-slate-300">Flight Route</h3>
+            </div>
+            
+            {% if map_html %}
+                <div class="rounded-lg w-full h-[400px] overflow-hidden bg-slate-50 dark:bg-slate-800/50 relative z-0" id="folium-map-container">
+                    {{ map_html | safe }}
+                </div>
+            {% elif default_map %}
+                <div class="rounded-lg w-full h-[400px] overflow-hidden bg-slate-50 dark:bg-slate-800/50 relative z-0" id="folium-map-container">
+                    {{ default_map | safe }}
+                </div>
+            {% else %}
+                <div class="h-[250px] flex items-center justify-center text-slate-500 text-sm font-medium">
+                    Map currently unavailable
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- ROW 3: RECOMMENDATIONS & EXPLANATION -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+            <div class="glass-panel p-6">
+                 <h3 class="text-sm font-semibold text-slate-900 dark:text-white mb-4 border-b border-slate-100 dark:border-slate-800 pb-3">
+                    Recommended Actions
+                </h3>
+                <div class="space-y-4 pt-1">
+                    {% for p in precautions %}
+                        <div class="flex gap-3 items-start">
+                            <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 {% if 'check' in p.icon %}bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400{% elif 'slash' in p.icon %}bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400{% else %}bg-indigo-100 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400{% endif %}">
+                                <i class="fas {{ p.icon.split(' ')[0] }} text-sm"></i>
+                            </div>
+                            <div>
+                                <strong class="text-slate-800 dark:text-slate-200 text-sm block mb-0.5">{{ p.title }}</strong>
+                                <p class="text-slate-500 dark:text-slate-400 text-xs leading-relaxed">{{ p.desc }}</p>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="glass-panel p-6">
+                <h3 class="text-sm font-semibold text-slate-900 dark:text-white mb-4 border-b border-slate-100 dark:border-slate-800 pb-3">
+                    Why did the AI make this prediction?
+                </h3>
+                {% if shap_img %}
+                    <div class="w-full bg-slate-50 dark:bg-slate-900 p-2 rounded-lg mt-2 overflow-hidden">
+                        <img src="data:image/png;base64,{{ shap_img }}" alt="AI Features Explanation" class="w-full h-auto rounded dark:invert-0 dark:hue-rotate-0 invert hue-rotate-180 transition-all duration-300">
+                    </div>
+                {% else %}
+                    <div class="h-32 flex flex-col items-center justify-center text-center">
+                        <p class="text-sm text-slate-500 font-medium">Explanation not available for this prediction.</p>
+                    </div>
+                {% endif %}
+            </div>
+
+        </div>
+        
+        {% else %}
+        
+        <div class="glass-panel h-full flex flex-col items-center justify-center p-12 text-center bg-slate-50/50 dark:bg-slate-900/50">
+            <div class="w-20 h-20 rounded-2xl bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 flex items-center justify-center mb-6 text-slate-400">
+                 <i class="fas fa-paper-plane text-3xl"></i>
+            </div>
+            <h2 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Ready for Input</h2>
+            <p class="text-slate-500 max-w-sm text-sm leading-relaxed">Enter flight parameters on the left to see if this flight is likely to be delayed.</p>
+        </div>
+        
+        {% endif %}
+        
+    </div>
+</div>
+
+<script>
+function fillDemoOnTime() {
+    document.getElementById('carrier').value = '6E';
+    document.getElementById('origin').value = 'DEL';
+    document.getElementById('dest').value = 'BOM';
+    document.getElementById('distance').value = '1148';
+    document.getElementById('dep_hour').value = '8';
+    document.getElementById('day_of_week').value = '2';
+    document.getElementById('month').value = '2';
+}
+
+function fillDemoDelayed() {
+    document.getElementById('carrier').value = 'AI';
+    document.getElementById('origin').value = 'DEL';
+    document.getElementById('dest').value = 'CCU';
+    document.getElementById('distance').value = '1300';
+    document.getElementById('dep_hour').value = '19'; // Evening Congestion
+    document.getElementById('day_of_week').value = '5'; // Friday
+    document.getElementById('month').value = '7'; // Summer Monsoon
+}
+
+function generatePDF() {
+    const element = document.getElementById('report-container');
+    const opt = {
+        margin:       0.5,
+        filename:     'Flight_Prediction_Report.pdf',
+        image:        { type: 'jpeg', quality: 0.98 },
+        html2canvas:  { scale: 2, useCORS: true, backgroundColor: document.documentElement.classList.contains('dark') ? '#0f172a' : '#ffffff' },
+        jsPDF:        { unit: 'in', format: 'a4', orientation: 'portrait' }
+    };
+    html2pdf().set(opt).from(element).save();
+}
+</script>
+{% endblock %}

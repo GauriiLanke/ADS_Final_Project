@@ -1,0 +1,133 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="mb-10">
+    <h1 class="text-3xl font-bold text-slate-900 dark:text-white tracking-tight">Flight Data Analytics</h1>
+    <p class="text-slate-500 dark:text-slate-400 font-medium mt-1">Explore historical delay patterns and underlying causes.</p>
+</div>
+
+{% if not charts or not charts.get('airport_rank') %}
+<div class="glass-panel p-12 text-center max-w-2xl mx-auto mt-20 flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-900">
+    <div class="w-20 h-20 bg-amber-100 dark:bg-amber-900/30 text-amber-500 rounded-full flex items-center justify-center mb-6">
+        <i class="fas fa-exclamation-triangle text-3xl"></i>
+    </div>
+    <h2 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Analytics Currently Unavailable</h2>
+    <p class="text-slate-500 dark:text-slate-400 text-sm">Cannot display charts right now. Ensure the core database (`flight_data_2024_sample.csv`) is accessible and processed.</p>
+</div>
+{% else %}
+
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-8 mb-8">
+
+    <!-- Chart: Feature Importance -->
+    {% if charts.get('feature_importance') %}
+    <div class="glass-panel p-5 xl:col-span-1">
+        <h3 class="text-sm font-semibold text-slate-900 dark:text-white mb-4 border-b border-slate-100 dark:border-slate-800 pb-3">AI Model Feature Importance</h3>
+        <div class="rounded-lg w-full h-[400px] overflow-hidden bg-slate-50 dark:bg-slate-800/50" id="chart-feature"></div>
+    </div>
+    {% else %}
+    <div class="glass-panel p-5 xl:col-span-1">
+        <h3 class="text-sm font-semibold text-slate-900 dark:text-white mb-4 border-b border-slate-100 dark:border-slate-800 pb-3">AI Model Feature Importance</h3>
+        <div class="rounded-lg w-full h-[400px] flex items-center justify-center bg-slate-50 dark:bg-slate-800/50 text-slate-400">Data Unavailable</div>
+    </div>
+    {% endif %}
+
+    <!-- Chart: Delay Causes Pie -->
+    {% if charts.get('causes') %}
+    <div class="glass-panel p-5 xl:col-span-1">
+         <h3 class="text-sm font-semibold text-slate-900 dark:text-white mb-4 border-b border-slate-100 dark:border-slate-800 pb-3">Historical Cause Breakdown</h3>
+        <div class="rounded-lg w-full h-[400px] overflow-hidden bg-slate-50 dark:bg-slate-800/50" id="chart-causes"></div>
+    </div>
+    {% else %}
+    <div class="glass-panel p-5 xl:col-span-1">
+         <h3 class="text-sm font-semibold text-slate-900 dark:text-white mb-4 border-b border-slate-100 dark:border-slate-800 pb-3">Historical Cause Breakdown</h3>
+        <div class="rounded-lg w-full h-[400px] flex items-center justify-center bg-slate-50 dark:bg-slate-800/50 text-slate-400">Data Unavailable</div>
+    </div>
+    {% endif %}
+
+    <!-- Chart: Airport Rank -->
+    {% if charts.get('airport_rank') %}
+    <div class="glass-panel p-5 xl:col-span-2">
+        <h3 class="text-sm font-semibold text-slate-900 dark:text-white mb-4 border-b border-slate-100 dark:border-slate-800 pb-3">Most Vulnerable Airports</h3>
+        <div class="rounded-lg w-full h-[450px] overflow-hidden bg-slate-50 dark:bg-slate-800/50" id="chart-airport"></div>
+    </div>
+    {% endif %}
+
+    <!-- Chart: Airline Performance -->
+    {% if charts.get('airline_perf') %}
+    <div class="glass-panel p-5 xl:col-span-2">
+        <h3 class="text-sm font-semibold text-slate-900 dark:text-white mb-4 border-b border-slate-100 dark:border-slate-800 pb-3">Airline Delay Rates</h3>
+        <div class="rounded-lg w-full h-[450px] overflow-hidden bg-slate-50 dark:bg-slate-800/50" id="chart-airline"></div>
+    </div>
+    {% endif %}
+
+</div>
+
+<script>
+    var config = {responsive: true, displayModeBar: false};
+    var activeCharts = [];
+
+    function updateChartTheme(chartData, isDarkOverride) {
+        var isDark = isDarkOverride !== undefined ? isDarkOverride : document.body.classList.contains('dark-theme');
+        var color = isDark ? '#f8fafc' : '#334155';
+        var gridColor = isDark ? '#334155' : '#e2e8f0';
+        
+        var layout = chartData.layout;
+        layout.paper_bgcolor = 'rgba(0,0,0,0)';
+        layout.plot_bgcolor = 'rgba(0,0,0,0)';
+        layout.font = { color: color, family: 'Inter, sans-serif' };
+        
+        if (layout.xaxis) {
+            layout.xaxis.gridcolor = gridColor;
+            layout.xaxis.zerolinecolor = gridColor;
+        }
+        if (layout.yaxis) {
+            layout.yaxis.gridcolor = gridColor;
+            layout.yaxis.zerolinecolor = gridColor;
+        }
+        return layout;
+    }
+
+    // Render Charts
+    {% if charts.get('airport_rank') %}
+        var airportData = {{ charts['airport_rank'] | tojson | safe }};
+        Plotly.newPlot('chart-airport', airportData.data, updateChartTheme(airportData), config);
+        activeCharts.push({id: 'chart-airport', originalData: airportData});
+    {% endif %}
+    
+    {% if charts.get('airline_perf') %}
+        var airlineData = {{ charts['airline_perf'] | tojson | safe }};
+        Plotly.newPlot('chart-airline', airlineData.data, updateChartTheme(airlineData), config);
+        activeCharts.push({id: 'chart-airline', originalData: airlineData});
+    {% endif %}
+    
+    {% if charts.get('causes') %}
+        var causesData = {{ charts['causes'] | tojson | safe }};
+        Plotly.newPlot('chart-causes', causesData.data, updateChartTheme(causesData), config);
+        activeCharts.push({id: 'chart-causes', originalData: causesData});
+    {% endif %}
+
+    {% if charts.get('feature_importance') %}
+        var featureData = {{ charts['feature_importance'] | tojson | safe }};
+        Plotly.newPlot('chart-feature', featureData.data, updateChartTheme(featureData), config);
+        activeCharts.push({id: 'chart-feature', originalData: featureData});
+    {% endif %}
+
+    // Dynamic Theme Listener
+    window.addEventListener('themeChanged', function(e) {
+        var isDark = e.detail === 'dark';
+        activeCharts.forEach(function(chart) {
+            var updatedLayout = updateChartTheme(chart.originalData, isDark);
+            Plotly.relayout(chart.id, {
+                'font.color': updatedLayout.font.color,
+                'xaxis.gridcolor': updatedLayout.xaxis ? updatedLayout.xaxis.gridcolor : undefined,
+                'xaxis.zerolinecolor': updatedLayout.xaxis ? updatedLayout.xaxis.zerolinecolor : undefined,
+                'yaxis.gridcolor': updatedLayout.yaxis ? updatedLayout.yaxis.gridcolor : undefined,
+                'yaxis.zerolinecolor': updatedLayout.yaxis ? updatedLayout.yaxis.zerolinecolor : undefined,
+            });
+        });
+    });
+
+</script>
+
+{% endif %}
+{% endblock %}
